@@ -4677,9 +4677,7 @@ describe('User Info Service GET with: No feature flags ON', () => {
     })
 
     describe('Profile Visibility: Contacts - Viewer IS in target contacts', () => {
-      // NOTE: With additional_features OFF, Contacts visibility mode requires additional_features
-      // to be enabled. So even if target is in viewer's contacts, email/phone won't be visible.
-      // These tests verify that behavior.
+      // The viewer is in the address book of the target: fields show whatever additional_features says.
       beforeEach(() => {
         // Mock that target is in viewer's contacts (service calls list(viewer) to get viewer's addressbook)
         // Note: We don't include display_name in the mock so it doesn't override Matrix display_name
@@ -4696,7 +4694,7 @@ describe('User Info Service GET with: No feature flags ON', () => {
       })
 
       describe('And honoring field visibility: Email only', () => {
-        it('Should NOT show email field when additional_features is OFF (even if in contacts)', async () => {
+        it('Should show email field when viewer is in the address book of the target (additional_features OFF)', async () => {
           mockMatrix({ displayName: true, avatar: true })
           mockUserDB({
             displayName: true,
@@ -4714,6 +4712,8 @@ describe('User Info Service GET with: No feature flags ON', () => {
             }
           )
 
+          mockTargetAddressBooks({ [MATRIX_MXID]: [VIEWER_MXID] })
+
           const user = await svc.get(MATRIX_MXID, VIEWER_MXID)
 
           expect(user).not.toBeNull()
@@ -4724,8 +4724,7 @@ describe('User Info Service GET with: No feature flags ON', () => {
           expect(user).toHaveProperty('avatar_url', MOCK_DATA.MATRIX.avatar_url)
           expect(user).toHaveProperty('sn', MOCK_DATA.LDAP.sn)
           expect(user).toHaveProperty('givenName', MOCK_DATA.LDAP.givenName)
-          // Email NOT shown because additional_features is OFF
-          expect(user).not.toHaveProperty('emails')
+          expect(user).toHaveProperty('emails', [MOCK_DATA.LDAP.mail])
           expect(user).not.toHaveProperty('phones')
           expect(user).toHaveProperty('last_name', MOCK_DATA.LDAP.sn)
           expect(user).toHaveProperty('first_name', MOCK_DATA.LDAP.givenName)
@@ -4735,7 +4734,7 @@ describe('User Info Service GET with: No feature flags ON', () => {
       })
 
       describe('And honoring field visibility: Phone only', () => {
-        it('Should NOT show phone field when additional_features is OFF (even if in contacts)', async () => {
+        it('Should show phone field when viewer is in the address book of the target (additional_features OFF)', async () => {
           mockMatrix({ displayName: true, avatar: true })
           mockUserDB({
             displayName: true,
@@ -4753,6 +4752,8 @@ describe('User Info Service GET with: No feature flags ON', () => {
             }
           )
 
+          mockTargetAddressBooks({ [MATRIX_MXID]: [VIEWER_MXID] })
+
           const user = await svc.get(MATRIX_MXID, VIEWER_MXID)
 
           expect(user).not.toBeNull()
@@ -4764,8 +4765,7 @@ describe('User Info Service GET with: No feature flags ON', () => {
           expect(user).toHaveProperty('sn', MOCK_DATA.LDAP.sn)
           expect(user).toHaveProperty('givenName', MOCK_DATA.LDAP.givenName)
           expect(user).not.toHaveProperty('emails')
-          // Phone NOT shown because additional_features is OFF
-          expect(user).not.toHaveProperty('phones')
+          expect(user).toHaveProperty('phones', [MOCK_DATA.LDAP.mobile])
           expect(user).toHaveProperty('last_name', MOCK_DATA.LDAP.sn)
           expect(user).toHaveProperty('first_name', MOCK_DATA.LDAP.givenName)
           expect(user).not.toHaveProperty('language')
@@ -4774,7 +4774,7 @@ describe('User Info Service GET with: No feature flags ON', () => {
       })
 
       describe('And honoring field visibility: Both Email and Phone', () => {
-        it('Should NOT show email or phone fields when additional_features is OFF (even if in contacts)', async () => {
+        it('Should show email and phone fields when viewer is in the address book of the target (additional_features OFF)', async () => {
           mockMatrix({ displayName: true, avatar: true })
           mockUserDB({
             displayName: true,
@@ -4792,6 +4792,8 @@ describe('User Info Service GET with: No feature flags ON', () => {
             }
           )
 
+          mockTargetAddressBooks({ [MATRIX_MXID]: [VIEWER_MXID] })
+
           const user = await svc.get(MATRIX_MXID, VIEWER_MXID)
 
           expect(user).not.toBeNull()
@@ -4802,9 +4804,8 @@ describe('User Info Service GET with: No feature flags ON', () => {
           expect(user).toHaveProperty('avatar_url', MOCK_DATA.MATRIX.avatar_url)
           expect(user).toHaveProperty('sn', MOCK_DATA.LDAP.sn)
           expect(user).toHaveProperty('givenName', MOCK_DATA.LDAP.givenName)
-          // Email and Phone NOT shown because additional_features is OFF
-          expect(user).not.toHaveProperty('emails')
-          expect(user).not.toHaveProperty('phones')
+          expect(user).toHaveProperty('emails', [MOCK_DATA.LDAP.mail])
+          expect(user).toHaveProperty('phones', [MOCK_DATA.LDAP.mobile])
           expect(user).toHaveProperty('last_name', MOCK_DATA.LDAP.sn)
           expect(user).toHaveProperty('first_name', MOCK_DATA.LDAP.givenName)
           expect(user).not.toHaveProperty('language')
@@ -5277,6 +5278,8 @@ describe('User Info Service GET with: Additional features ON, Common settings OF
           }
         )
 
+        mockTargetAddressBooks({ [MATRIX_MXID]: [VIEWER_MXID] })
+
         const user = await svc.get(MATRIX_MXID, VIEWER_MXID)
 
         expect(user).not.toBeNull()
@@ -5312,6 +5315,8 @@ describe('User Info Service GET with: Additional features ON, Common settings OF
           }
         )
 
+        mockTargetAddressBooks({ [MATRIX_MXID]: [VIEWER_MXID] })
+
         const user = await svc.get(MATRIX_MXID, VIEWER_MXID)
 
         expect(user).not.toBeNull()
@@ -5329,9 +5334,7 @@ describe('User Info Service GET with: Additional features ON, Common settings OF
     })
 
     describe('Profile Visibility: Contacts - Viewer NOT in target contacts', () => {
-      // NOTE: Current implementation checks same-domain + additional_features, NOT actual addressbook.
-      // So even when not in contacts, visibility is allowed if same domain + additional_features ON.
-      beforeEach(() => {
+            beforeEach(() => {
         // Mock that target is NOT in viewer's contacts (service calls list(viewer) to get viewer's addressbook)
         addressBookServiceMock.list.mockImplementation(
           async (userId: string) => {
@@ -5350,7 +5353,7 @@ describe('User Info Service GET with: Additional features ON, Common settings OF
         )
       })
 
-      it('Should show contact fields when same domain and additional_features enabled (current impl does not check actual contacts)', async () => {
+      it('Should hide contact fields when viewer is not in the address book of the target, even on the same domain', async () => {
         mockMatrix({ displayName: true, avatar: true })
         mockUserDB({
           displayName: true,
@@ -5378,9 +5381,8 @@ describe('User Info Service GET with: Additional features ON, Common settings OF
         expect(user).toHaveProperty('avatar_url', MOCK_DATA.MATRIX.avatar_url)
         expect(user).toHaveProperty('sn', MOCK_DATA.LDAP.sn)
         expect(user).toHaveProperty('givenName', MOCK_DATA.LDAP.givenName)
-        // Emails/phones ARE shown because same domain + additional_features enabled
-        expect(user).toHaveProperty('emails', [MOCK_DATA.LDAP.mail])
-        expect(user).toHaveProperty('phones', [MOCK_DATA.LDAP.mobile])
+        expect(user).not.toHaveProperty('emails')
+        expect(user).not.toHaveProperty('phones')
         expect(user).toHaveProperty('last_name', MOCK_DATA.LDAP.sn)
         expect(user).toHaveProperty('first_name', MOCK_DATA.LDAP.givenName)
         expect(user).not.toHaveProperty('language')
@@ -7577,5 +7579,168 @@ describe('User Info Service getBatch server binding', () => {
     const info = result.get(MATRIX_MXID)
 
     expect(info?.display_name).toBe(MOCK_DATA.MATRIX.displayname)
+  })
+})
+
+/**
+ * « My contacts » is the personal address book of the TARGET: the viewer sees
+ * the target's email/phone iff the viewer's mxid is a contact there, on any
+ * server and whatever additional_features says.
+ *
+ * Expected queries (TwakeDB), answered by this helper:
+ *   get('addressbooks', [...], { owner: <target ids> })            -> [{ id, owner }]
+ *   get('contacts', [...], { addressbook_id: <ids>, mxid: viewer }) -> [{ addressbook_id, mxid }]
+ * AddressbookService.list(owner) is NOT to be used for the target: it creates
+ * a missing address book (_getOrCreateUserAddressBook).
+ */
+const mockTargetAddressBooks = (contactsByOwner: Record<string, string[]>) => {
+  const previous = twakeDBMock.get.getMockImplementation() as (
+    ...args: unknown[]
+  ) => Promise<DbGetResult>
+  const owners = Object.keys(contactsByOwner)
+  const asArray = (v: unknown): unknown[] => (Array.isArray(v) ? v : [v])
+  twakeDBMock.get.mockImplementation(
+    async (table: string, fields: unknown, filter: any, order?: unknown) => {
+      if (table === 'addressbooks') {
+        return asArray(filter?.owner)
+          .filter((o) => owners.includes(o as string))
+          .map((o) => ({
+            id: `ab-${o as string}`,
+            owner: o
+          })) as unknown as DbGetResult
+      }
+      if (table === 'contacts') {
+        const ids = asArray(filter?.addressbook_id)
+        return owners
+          .filter((o) => ids.includes(`ab-${o}`))
+          .flatMap((o) =>
+            contactsByOwner[o]
+              .filter((mxid) => filter?.mxid == null || asArray(filter.mxid).includes(mxid))
+              .map((mxid) => ({ addressbook_id: `ab-${o}`, mxid }))
+          ) as unknown as DbGetResult
+      }
+      return previous(table, fields, filter, order)
+    }
+  )
+}
+
+describe('User Info Service: Contacts visibility reads the address book of the target', () => {
+  const OTHER_SERVER_VIEWER = '@work:other.org'
+  const SAME_SERVER_VIEWER = '@viewer:example.org'
+  const contactsSettings = (matrix_id = MATRIX_MXID): UserProfileSettingsT => ({
+    matrix_id,
+    visibility: ProfileVisibility.Contacts,
+    visible_fields: [ProfileField.Email, ProfileField.Phone]
+  })
+  const prepare = (contactsByOwner: Record<string, string[]>) => {
+    mockMatrix({ displayName: true })
+    mockUserDB({ displayName: true, mail: true, phone: true })
+    mockTwakeDB({}, contactsSettings())
+    mockTargetAddressBooks(contactsByOwner)
+  }
+
+  describe.each([
+    ['additional_features OFF', false],
+    ['additional_features ON', true]
+  ])('with %s', (_label, additionalFeatures) => {
+    const svc = createService(additionalFeatures, false)
+
+    it('shows email and phone to a viewer of another server who is in the address book of the target', async () => {
+      prepare({ [MATRIX_MXID]: [OTHER_SERVER_VIEWER] })
+
+      const user = await svc.get(MATRIX_MXID, OTHER_SERVER_VIEWER)
+
+      expect(user).toHaveProperty('emails', [MOCK_DATA.LDAP.mail])
+      expect(user).toHaveProperty('phones', [MOCK_DATA.LDAP.mobile])
+    })
+
+    it('shows email and phone to a viewer of the same server who is in the address book of the target', async () => {
+      prepare({ [MATRIX_MXID]: [SAME_SERVER_VIEWER] })
+
+      const user = await svc.get(MATRIX_MXID, SAME_SERVER_VIEWER)
+
+      expect(user).toHaveProperty('emails', [MOCK_DATA.LDAP.mail])
+      expect(user).toHaveProperty('phones', [MOCK_DATA.LDAP.mobile])
+    })
+
+    it('hides email and phone from a viewer of the same server who is not in the address book of the target', async () => {
+      prepare({ [MATRIX_MXID]: ['@someone_else:example.org'] })
+
+      const user = await svc.get(MATRIX_MXID, SAME_SERVER_VIEWER)
+
+      expect(user).not.toBeNull()
+      expect(user).not.toHaveProperty('emails')
+      expect(user).not.toHaveProperty('phones')
+    })
+
+    it('hides email and phone when the target has no address book at all', async () => {
+      prepare({})
+
+      const user = await svc.get(MATRIX_MXID, SAME_SERVER_VIEWER)
+
+      expect(user).not.toHaveProperty('emails')
+      expect(user).not.toHaveProperty('phones')
+    })
+
+    it('hides email and phone from a viewer of another server who is not in the address book', async () => {
+      prepare({ [MATRIX_MXID]: [SAME_SERVER_VIEWER] })
+
+      const user = await svc.get(MATRIX_MXID, OTHER_SERVER_VIEWER)
+
+      expect(user).not.toHaveProperty('emails')
+      expect(user).not.toHaveProperty('phones')
+    })
+  })
+
+  it('does not read the address book of the viewer to decide, and never creates one for the target', async () => {
+    const svc = createService(false, false)
+    prepare({ [MATRIX_MXID]: [] })
+    // the viewer lists the target as a contact: that is the other direction
+    addressBookServiceMock.list.mockImplementation(async (owner: string) =>
+      owner === SAME_SERVER_VIEWER
+        ? { contacts: [{ mxid: MATRIX_MXID }] }
+        : { contacts: [] }
+    )
+
+    const user = await svc.get(MATRIX_MXID, SAME_SERVER_VIEWER)
+
+    expect(user).not.toHaveProperty('emails')
+    expect(addressBookServiceMock.list).not.toHaveBeenCalledWith(
+      MATRIX_MXID,
+      expect.anything()
+    )
+  })
+
+  describe('getBatch', () => {
+    const MXID_1 = '@user1:example.org'
+    const MXID_2 = '@user2:example.org'
+
+    it('exposes the fields only of the targets that have the viewer as a contact', async () => {
+      const svc = createService(false, false)
+      matrixDBMock.get.mockResolvedValue([
+        { user_id: 'user1', displayname: 'User One' },
+        { user_id: 'user2', displayname: 'User Two' }
+      ])
+      userDBMock.get.mockResolvedValue([
+        { uid: 'user1', mail: 'one@example.com', mobile: '+33600000001' },
+        { uid: 'user2', mail: 'two@example.com', mobile: '+33600000002' }
+      ])
+      twakeDBMock.get.mockImplementation(async (table: string) =>
+        (table === 'profileSettings'
+          ? [MXID_1, MXID_2].map((matrix_id) => contactsSettings(matrix_id))
+          : []) as unknown as DbGetResult
+      )
+      mockTargetAddressBooks({
+        [MXID_1]: [OTHER_SERVER_VIEWER],
+        [MXID_2]: ['@someone_else:example.org']
+      })
+
+      const result = await svc.getBatch([MXID_1, MXID_2], OTHER_SERVER_VIEWER)
+
+      expect(result.get(MXID_1)).toHaveProperty('emails', ['one@example.com'])
+      expect(result.get(MXID_1)).toHaveProperty('phones', ['+33600000001'])
+      expect(result.get(MXID_2)).not.toHaveProperty('emails')
+      expect(result.get(MXID_2)).not.toHaveProperty('phones')
+    })
   })
 })

@@ -99,6 +99,38 @@ class UserInfoService implements IUserInfoService {
     })
   }
 
+  // Reads the personal address books of the targets directly: list() would
+  // create a missing one. Any failure means "not a contact".
+  private async targetsHavingContact(
+    targets: string[],
+    viewer?: string
+  ): Promise<Set<string>> {
+    const result = new Set<string>()
+    if (!viewer || targets.length === 0) return result
+    try {
+      const books = (await this.db.get('addressbooks', ['id', 'owner'], {
+        owner: targets
+      })) as unknown as Array<{ id: string; owner: string }>
+      const ownerById = new Map((books ?? []).map((b) => [b.id, b.owner]))
+      if (ownerById.size === 0) return result
+      const contacts = (await this.db.get(
+        'contacts',
+        ['addressbook_id', 'mxid'],
+        { addressbook_id: [...ownerById.keys()], mxid: viewer }
+      )) as unknown as Array<{ addressbook_id: string }>
+      for (const c of contacts ?? []) {
+        const owner = ownerById.get(c.addressbook_id)
+        if (owner) result.add(owner)
+      }
+    } catch (e) {
+      this.logger.warn(
+        '[UserInfoService].getBatch: Target address-book lookup failed',
+        { error: e }
+      )
+    }
+    return result
+  }
+
   /**
    * Retrieves user information for multiple users in batch (optimized for performance)
    * @param {string[]} ids Array of user IDs to fetch
@@ -278,6 +310,17 @@ class UserInfoService implements IUserInfoService {
         }
       }
 
+      const contactsTargets = validIds.filter(
+        (id) =>
+          id !== viewer &&
+          (profileSettingsMap.get(id) ?? this.defaultVisibilitySettings)
+            .visibility === ProfileVisibility.Contacts
+      )
+      const viewerIsContactOf = await this.targetsHavingContact(
+        contactsTargets,
+        viewer
+      )
+
       // ------------------------------------------------------------------
       // 3 - Merge data for each user
       // ------------------------------------------------------------------
@@ -322,15 +365,7 @@ class UserInfoService implements IUserInfoService {
             idProfileVisibility === ProfileVisibility.Contacts &&
             viewer
           ) {
-            // TODO: Implement contacts check - The use of a bloom filter or similar mechanism could be handy here
-            // For now we are only allowing access:
-            //   - if viewer and target are on the same domain
-            // AND
-            //   - if additional features are enabled
-            isIdProfileVisible =
-              this.enableAdditionalFeatures &&
-              viewer.endsWith(`:${this.config.server_name}`) &&
-              id.endsWith(`:${this.config.server_name}`)
+            isIdProfileVisible = viewerIsContactOf.has(id)
           }
         }
 
